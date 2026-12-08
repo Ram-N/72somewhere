@@ -4,13 +4,13 @@ Weather-first travel finder: the user picks dates and a temperature range and ge
 
 ## Stack
 - Next.js 15 + React 19 + TypeScript + Tailwind; Recharts. Deploys on Vercel.
-- Supabase (Postgres) holds cities and monthly climate (`lib/supabase.ts`). Credentials in `.env.local` (never commit).
+- Climate data is a static file, `lib/climate-data.json` (one city per line, 12-month arrays), loaded by `lib/climate.ts` and bundled with the API routes. No database and no env vars (Supabase was dropped 2026-12-08).
 - API routes: `app/api/search/route.ts`, `app/api/city/[cityId]/route.ts`. UI components in `app/components/`; About page with release notes in `app/about/`.
 - Travel advisories: `lib/advisories.ts`, generated from the State Department CSV in `data/` by `data/scripts/generate_advisories.py`.
 
 ## Data
 - Python scripts in `data/scripts/` (uv): fetch climate from Open-Meteo, generate SQL inserts into `data/sql/`. No ML, no real-time weather.
-- Inserts into Supabase may fail on permissions from here; give Ram the SQL to run in the Supabase SQL editor.
+- Adding cities means adding lines to `lib/climate-data.json`. `generate_add_cities_sql.py` still writes Supabase SQL and needs converting to write JSON lines; keep the file's row order (new cities at the end) so existing rankings don't shift.
 
 ## Rules
 - Show flags as images, not emoji (Windows renders flag emoji as letters).

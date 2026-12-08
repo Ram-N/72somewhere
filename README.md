@@ -6,7 +6,7 @@ Weather-first travel destination discovery. Find places based on your ideal clim
 
 - **Frontend:** Next.js 15 + React 19 + TypeScript
 - **Styling:** Tailwind CSS
-- **Database:** Supabase (PostgreSQL)
+- **Data:** static JSON bundled with the API routes (`lib/climate-data.json`)
 - **Hosting:** Vercel (recommended)
 
 ## Quick Start
@@ -17,59 +17,7 @@ Weather-first travel destination discovery. Find places based on your ideal clim
 npm install
 ```
 
-### 2. Set up Supabase
-
-1. Go to [supabase.com](https://supabase.com) and create a new project
-2. Once created, go to **Project Settings → API**
-3. Copy your **Project URL** and **anon/public key**
-
-### 3. Configure Environment Variables
-
-```bash
-cp .env.local.example .env.local
-```
-
-Edit `.env.local` and add your Supabase credentials:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=your_project_url_here
-NEXT_PUBLIC_SUPABASE_ANON_KEY=your_anon_key_here
-```
-
-### 4. Set up Database Schema
-
-1. Go to your Supabase project dashboard
-2. Navigate to **SQL Editor**
-3. Copy the contents of `supabase-setup.sql`
-4. Paste and run it in the SQL Editor
-
-This creates:
-- `cities` table
-- `climate` table
-- Indexes for performance
-- Row Level Security policies
-
-### 5. Import Data
-
-#### Option A: Using Supabase Dashboard (Easiest)
-
-1. Go to **Table Editor** in Supabase
-2. Select the `cities` table
-3. Click **Insert → Import data from CSV**
-4. Upload `../data/worldcities_top20.csv`
-5. Map columns (should auto-match)
-6. Repeat for `climate` table with `../data/climate_data_top20.csv`
-
-#### Option B: Using SQL (Alternative)
-
-Create a temporary script in SQL Editor:
-
-```sql
--- You'll need to copy-paste CSV data manually or use Supabase's CSV import feature
--- This is only needed if dashboard import doesn't work
-```
-
-### 6. Run Development Server
+### 2. Run Development Server
 
 ```bash
 npm run dev
@@ -112,10 +60,9 @@ app/
 │   ├── layout.tsx                # Root layout
 │   └── page.tsx                  # Home page with search UI
 ├── lib/
-│   └── supabase.ts               # Supabase client
+│   ├── climate-data.json         # Monthly climate per city
+│   └── climate.ts                # Loads it as rows
 ├── public/                       # Static assets
-├── .env.local.example            # Environment template
-├── supabase-setup.sql            # Database schema
 ├── package.json
 └── README.md
 ```
@@ -152,34 +99,21 @@ Search for destinations matching weather criteria.
 }
 ```
 
-## Database Schema
+## Climate Data
 
-### cities
-```sql
-city_id TEXT PRIMARY KEY
-city_name TEXT
-country TEXT
-latitude REAL
-longitude REAL
-population BIGINT
+`lib/climate-data.json`: one line per city with 12-month arrays (January first), bundled with the API routes. No database or environment variables are needed.
+
+```json
+{"city_id": "...", "city_name": "...", "country": "...", "region": "...", "sub_region": "...",
+ "high": [12 avg high °C], "low": [12 avg low °C], "precip": [12 avg daily precipitation, mm]}
 ```
 
-### climate
-```sql
-city_id TEXT
-city_name TEXT
-country TEXT
-month INTEGER (1-12)
-avg_high_temp_c REAL
-avg_low_temp_c REAL
-avg_precip_mm REAL
-PRIMARY KEY (city_id, month)
-```
+It was exported from the old Supabase `seventy_two.climate` table on 2026-12-08. `lib/climate.ts` expands it into one row per city and month.
 
 ## Search Algorithm
 
 1. Convert date range to months (e.g., June 1-14 → month 6)
-2. Query climate table for those months
+2. Take the climate rows for those months
 3. Filter by temperature range:
    - `avg_high_temp_c >= minTemp`
    - `avg_low_temp_c <= maxTemp`
@@ -195,10 +129,7 @@ PRIMARY KEY (city_id, month)
 1. Push code to GitHub
 2. Go to [vercel.com](https://vercel.com)
 3. Import your repository
-4. Add environment variables:
-   - `NEXT_PUBLIC_SUPABASE_URL`
-   - `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-5. Deploy
+4. Deploy (no environment variables needed)
 
 Vercel automatically:
 - Builds your Next.js app
@@ -232,19 +163,13 @@ cd ../data/scripts
 python fetch_climate_data.py worldcities_top500.csv
 ```
 
-Then re-import the larger CSV files to Supabase. No code changes needed.
+Then add the new cities to `lib/climate-data.json`, one line each. No code changes needed.
 
 ## Troubleshooting
 
-**"Database query failed"**
-- Check `.env.local` has correct Supabase credentials
-- Verify tables exist in Supabase
-- Check browser console for detailed error
-
 **No results returned**
-- Verify data was imported (check Supabase Table Editor)
-- Try broader temperature range
-- Check SQL logs in Supabase
+- Try a broader temperature range
+- Check the city is in `lib/climate-data.json`
 
 **Build errors**
 - Run `npm install` again
