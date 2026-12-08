@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { supabase } from '@/lib/supabase';
+import { climateRows, type ClimateRow } from '@/lib/climate';
 import type { LocationFilter } from '@/lib/types';
 import { getAdvisory } from '@/lib/advisories';
 
@@ -29,40 +29,31 @@ export async function POST(request: NextRequest) {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
+    // Step from the 1st of each month, in UTC ('YYYY-MM-DD' parses as UTC midnight).
+    // Stepping from the start day skipped months: Jan 31 + 1 month = Mar 3.
     const months = new Set<number>();
-    const current = new Date(start);
+    const current = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), 1));
 
     while (current <= end) {
-      months.add(current.getMonth() + 1);
-      current.setMonth(current.getMonth() + 1);
+      months.add(current.getUTCMonth() + 1);
+      current.setUTCMonth(current.getUTCMonth() + 1);
     }
 
     const monthArray = Array.from(months);
 
     console.log('Searching for:', { months: monthArray, minTemp, maxTemp, locationFilter, maxPrecip, minLowTemp, maxHighTemp, advancedMaxPrecip });
 
-    // Build base query
-    let query = supabase.schema('seventy_two').from('climate').select('*').in('month', monthArray);
+    const filterField = locationFilter?.filterField as keyof ClimateRow | undefined;
+    const climateData = climateRows.filter((r) =>
+      monthArray.includes(r.month) &&
+      (locationFilter
+        // With location filter: ALL cities in the area (no temp filter)
+        ? r[filterField!] === locationFilter.filterValue
+        // Standard search: months whose temps overlap the range
+        : r.avg_high_temp_c >= minTemp && r.avg_low_temp_c <= maxTemp)
+    );
 
-    if (locationFilter) {
-      // With location filter: fetch ALL cities in the area (no temp filter in DB)
-      query = query.eq(locationFilter.filterField, locationFilter.filterValue);
-    } else {
-      // Standard search: filter by temp in DB
-      query = query.gte('avg_high_temp_c', minTemp).lte('avg_low_temp_c', maxTemp);
-    }
-
-    const { data: climateData, error } = await query;
-
-    if (error) {
-      console.error('Supabase error:', error);
-      return NextResponse.json(
-        { error: 'Database query failed', details: error.message },
-        { status: 500 }
-      );
-    }
-
-    if (!climateData || climateData.length === 0) {
+    if (climateData.length === 0) {
       return NextResponse.json({ destinations: [] });
     }
 
@@ -78,7 +69,7 @@ export async function POST(request: NextRequest) {
 
     const DAYS_IN_MONTH = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 
-    climateData.forEach((record: any) => {
+    climateData.forEach((record) => {
       const cityId = record.city_id;
       if (!cityMap.has(cityId)) {
         cityMap.set(cityId, {
