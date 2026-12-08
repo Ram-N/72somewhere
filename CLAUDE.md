@@ -9,8 +9,8 @@ Weather-first travel finder: the user picks dates and a temperature range and ge
 - Travel advisories: `lib/advisories.ts`, generated from the State Department CSV in `data/` by `data/scripts/generate_advisories.py`.
 
 ## Data
-- Python scripts in `data/scripts/` (uv): fetch climate from Open-Meteo, generate SQL inserts into `data/sql/`. No ML, no real-time weather.
-- Adding cities means adding lines to `lib/climate-data.json`. `generate_add_cities_sql.py` still writes Supabase SQL and needs converting to write JSON lines; keep the file's row order (new cities at the end) so existing rankings don't shift.
+- Python scripts in `data/scripts/` (uv): fetch climate from Open-Meteo, add cities, rebuild the location and advisory indexes. No ML, no real-time weather.
+- Adding cities: `data/scripts/add_cities.py` appends them to `lib/climate-data.json`. Steps in `SETUP_GUIDE.md`. Never re-sort the file: tied scores rank in file order, so new cities go at the end.
 
 ## Rules
 - Show flags as images, not emoji (Windows renders flag emoji as letters).
